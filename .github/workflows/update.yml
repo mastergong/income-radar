@@ -20,7 +20,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - uses: actions/cache@v4            # keeps Thai fund NAV history between runs (fetched incrementally)
+        with:
+          path: cache
+          key: cache-${{ github.run_id }}
+          restore-keys: cache-
       - run: python fetch.py
+      - run: python thaifunds.py
+        env:
+          SEC_API_KEY: ${{ secrets.SEC_API_KEY }}
       - run: TZ=Asia/Bangkok python build.py
       - uses: actions/upload-pages-artifact@v3
         with:

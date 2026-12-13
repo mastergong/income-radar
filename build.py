@@ -5,8 +5,8 @@ from universe import INCOME, SIGNALS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
-TAX = {"TH": 0.10, "US": 0.15}          # approx. withholding tax on dividends for a Thai investor
-CUR = {"TH": "THB", "US": "USD"}
+TAX = {"TH": 0.10, "US": 0.15, "TF": 0.10}          # approx. withholding tax on dividends for a Thai investor
+CUR = {"TH": "THB", "US": "USD", "TF": "THB"}
 
 def load(tk):
     p = os.path.join(CACHE, tk.replace("^", "_") + ".pkl")
@@ -192,9 +192,29 @@ def regimes():
                         last=f(r.Close, 5), asof=str(h.index[-1].date())))
     return out
 
+RISK_TH = {"RS1": "ต่ำ", "RS2": "ปานกลางค่อนข้างต่ำ", "RS3": "ปานกลางค่อนข้างต่ำ", "RS4": "ปานกลางค่อนข้างสูง",
+           "RS5": "ปานกลางค่อนข้างสูง", "RS6": "สูง", "RS7": "สูง", "RS8": "สูงมาก", "RS81": "สูงมาก"}
+
+def fund_rows(usdthb):
+    """Thai mutual funds from thaifunds.py (SEC API). Same scoring as stocks; NAV plays the role of price."""
+    p = os.path.join(CACHE, "funds_meta.json")
+    if not os.path.exists(p): return []
+    out = []
+    for m in json.load(open(p, encoding="utf-8")):
+        r = income_row(m["tk"], m["cls"], "TF", "กองทุน" + (m.get("policy") or ""), usdthb)
+        if not r: continue
+        r.update(fund=m["name_th"], amc=m["amc"], risk=m.get("risk"), ter=m.get("ter"), front=m.get("front"))
+        if m.get("risk"): r["notes"].insert(0, f"ความเสี่ยงระดับ {m['risk'][2:].replace('81', '8+')} ({RISK_TH.get(m['risk'], '')})")
+        if m.get("ter") is not None: r["notes"].append(f"ค่าใช้จ่ายรวม {m['ter']}%/ปี (หักจาก NAV แล้ว)")
+        if m.get("front"): r["notes"].append(f"ค่าธรรมเนียมซื้อ {m['front']}%")
+        out.append(r)
+    print("thai funds", len(out))
+    return out
+
 def main():
     fxh = load("USDTHB=X"); usdthb = float(fxh.Close.dropna().iloc[-1]) if fxh is not None else 33.0
     inc = [x for x in (income_row(*row, usdthb) for row in INCOME) if x]
+    inc += fund_rows(usdthb)
     inc.sort(key=lambda x: -(x["score"] or 0))
     sig, tab, near = signal_rows()
     data = dict(built=dt.datetime.now().strftime("%Y-%m-%d %H:%M"), usdthb=f(usdthb, 2), income=inc, signals=sig, near=near, strategies=tab, regimes=regimes())

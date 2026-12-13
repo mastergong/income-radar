@@ -53,21 +53,21 @@ function render(){const m=document.getElementById("main");m.innerHTML=({income,s
 /* ---------------- income ---------------- */
 function income(){
   const rows=D.income;
-  return `<div class="card warn"><b>เป้าหมายรายได้เสริมรายเดือนจากปันผล</b><div class="mut">ใส่เงินลงทุนที่มี หรือรายได้ที่อยากได้ต่อเดือน ระบบจะเลือกหุ้น/กองทุนปันผลที่คะแนนดี กระจายให้มีเงินเข้าเกือบทุกเดือน (คำนวณจากปันผล 12 เดือนล่าสุด หักภาษีโดยประมาณแล้ว ไม่ใช่การรับประกัน)</div></div>
+  return `<div class="card warn"><b>เป้าหมายรายได้เสริมรายเดือนจากปันผล</b><div class="mut">ใส่เงินลงทุนที่มี หรือรายได้ที่อยากได้ต่อเดือน ระบบจะเลือกหุ้น/กองทุนรวมปันผลที่คะแนนดี (รวมกองทุนรวมไทยจาก ก.ล.ต.) กระจายให้มีเงินเข้าเกือบทุกเดือน (คำนวณจากปันผล 12 เดือนล่าสุด หักภาษีโดยประมาณแล้ว ไม่ใช่การรับประกัน)</div></div>
   <div class="card"><div class="grid">
    <div><label>เงินลงทุน (บาท)</label><input id="cap" type="number" value="100000" oninput="calc()"></div>
    <div><label>หรือ รายได้ที่อยากได้ / เดือน (บาท)</label><input id="want" type="number" placeholder="เช่น 3000" oninput="calc(true)"></div>
-   <div><label>ตลาด</label><select id="mk" onchange="calc()"><option value="all">ไทย + US</option><option value="TH">ไทยเท่านั้น</option><option value="US">US เท่านั้น</option></select></div>
+   <div><label>ตลาด</label><select id="mk" onchange="calc()"><option value="all">ทั้งหมด</option><option value="TH">ไทย (หุ้น + กองทุน)</option><option value="TF">กองทุนรวมไทยเท่านั้น</option><option value="US">US เท่านั้น</option></select></div>
    <div><label>จำนวนตัวที่กระจาย</label><select id="nn" onchange="calc()"><option>5</option><option selected>8</option><option>12</option></select></div>
   </div><div id="calcout"></div></div>
   <div class="card"><b>คะแนนหุ้น/กองทุนปันผลทั้งหมด</b> <span class="mut">(คะแนนรวม: ปันผลหลังภาษี ความสม่ำเสมอ 5 ปี การเติบโต การไม่ลดปันผล แนวโน้มราคา และความผันผวน)</span>
   <div class="scroll"><table><tr><th>ชื่อ</th><th>คะแนน</th><th>ปันผล%</th><th>หลังภาษี%</th><th>จ่าย 5 ปี</th><th>โต/ปี%</th><th>เดือนที่จ่าย</th><th>ทุนต่อ 1,000฿/ด.</th><th>ราคา 1 ปี%</th></tr>
-  ${rows.map(x=>`<tr title="${x.notes.join(' · ')}"><td>${x.name} <span class="tag">${x.mkt} ${x.type}</span>${x.notes.length?' <span class="y">⚠</span>':''}</td><td><b>${x.score}</b></td><td>${fmt(x.yld,1)}</td><td>${fmt(x.net_yld,1)}</td><td>${x.paid5}/5</td><td class="${cls(x.cagr)}">${fmt(x.cagr,1)}</td><td>${x.months.map(m=>MTH[m-1]).join(" ")}</td><td>${fmt(x.cap1000)}</td><td class="${cls(x.r1y)}">${fmt(x.r1y,1)}</td></tr>`).join("")}
+  ${rows.map(x=>`<tr title="${x.notes.join(' · ')}"><td>${x.fund?`<span title="${x.fund} · ${x.amc}">${x.name}</span>`:x.name} <span class="tag">${x.mkt=="TF"?"TH":x.mkt} ${x.type}</span>${x.notes.length?' <span class="y">⚠</span>':''}</td><td><b>${x.score}</b></td><td>${fmt(x.yld,1)}</td><td>${fmt(x.net_yld,1)}</td><td>${x.paid5}/5</td><td class="${cls(x.cagr)}">${fmt(x.cagr,1)}</td><td>${x.months.map(m=>MTH[m-1]).join(" ")}</td><td>${fmt(x.cap1000)}</td><td class="${cls(x.r1y)}">${fmt(x.r1y,1)}</td></tr>`).join("")}
   </table></div><div class="mut" style="margin-top:6px">⚠ = มีข้อควรระวัง (แตะ/ชี้ที่แถวเพื่อดู) · ทุนต่อ 1,000฿/ด. = เงินลงทุนที่ต้องใช้เพื่อได้ปันผลหลังภาษีเฉลี่ยเดือนละ 1,000 บาท</div></div>`;
 }
 function calc(fromWant){
   const mk=document.getElementById("mk").value,n=+document.getElementById("nn").value;
-  let pool=D.income.filter(x=>(mk=="all"||x.mkt==mk)&&x.yld<12&&x.paid5>=4&&x.net_yld>2);
+  let pool=D.income.filter(x=>(mk=="all"||x.mkt==mk||(mk=="TH"&&x.mkt=="TF"))&&x.yld<12&&x.paid5>=4&&x.net_yld>2);
   // greedy: best score first but prefer instruments that fill empty months
   const pick=[],cover=new Array(12).fill(0);
   while(pick.length<n&&pool.length){
