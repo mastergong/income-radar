@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Income Radar</title>
+<style>
+:root{--bg:#0f1420;--card:#171e2e;--line:#26304a;--tx:#e6ebf5;--mut:#8b96b0;--g:#3ecf8e;--r:#ff6b6b;--y:#f5c451;--b:#5aa9ff}
+*{box-sizing:border-box}body{margin:0;font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--tx);font-size:15px}
+header{padding:14px 16px 6px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0}small,.mut{color:var(--mut)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+nav button{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:18px;padding:7px 14px;white-space:nowrap;font:inherit}
+nav button.on{background:var(--b);border-color:var(--b);color:#08101f;font-weight:600}
+main{padding:12px 14px 60px;max-width:980px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.big{font-size:22px;font-weight:700}.g{color:var(--g)}.r{color:var(--r)}.y{color:var(--y)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#22304d;color:var(--mut);margin:2px 4px 2px 0}
+ul{margin:6px 0 0;padding-left:20px}li{margin:3px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--card)}
+.scroll{overflow-x:auto}
+input,select{background:#0c111b;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;width:100%}
+label{font-size:13px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.bars{display:flex;gap:4px;align-items:flex-end;height:110px;margin-top:8px}
+.bars div{flex:1;background:var(--b);border-radius:4px 4px 0 0;position:relative;min-height:2px}
+.bars span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--mut)}
+.warn{border-color:#5a4a1a;background:#1f1a0e}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1>📡 Income Radar</h1><small id="built"></small></div>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<script>
+const D=/*DATA*/null;
+const TABS=[["income","💰 รายได้ปันผล"],["signals","🎯 สัญญาณวันนี้"],["market","🌍 สภาพตลาด"],["strat","📊 ความแม่นยำ"],["help","ℹ️ วิธีใช้"]];
+const MTH=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const fmt=(x,d=0)=>x==null?"-":Number(x).toLocaleString("th-TH",{maximumFractionDigits:d,minimumFractionDigits:d});
+const px=x=>x==null?"-":Number(x).toLocaleString("en-US",{maximumFractionDigits:Math.abs(x)<10?4:2});
+const cls=x=>x==null?"":(x>=0?"g":"r");
+let tab=location.hash.slice(1)||"income";
+function nav(){document.getElementById("nav").innerHTML=TABS.map(([k,t])=>`<button class="${k==tab?"on":""}" onclick="go('${k}')">${t}</button>`).join("")}
+function go(k){tab=k;location.hash=k;nav();render()}
+document.getElementById("built").textContent="ข้อมูล ณ "+D.built;
+
+function render(){const m=document.getElementById("main");m.innerHTML=({income,signals,market,strat,help})[tab]();if(tab=="income")calc()}
+
+/* ---------------- income ---------------- */
+function income(){
+  const rows=D.income;
+  return `<div class="card warn"><b>เป้าหมายรายได้เสริมรายเดือนจากปันผล</b><div class="mut">ใส่เงินลงทุนที่มี หรือรายได้ที่อยากได้ต่อเดือน ระบบจะเลือกหุ้น/กองทุนปันผลที่คะแนนดี กระจายให้มีเงินเข้าเกือบทุกเดือน (คำนวณจากปันผล 12 เดือนล่าสุด หักภาษีโดยประมาณแล้ว ไม่ใช่การรับประกัน)</div></div>
+  <div class="card"><div class="grid">
+   <div><label>เงินลงทุน (บาท)</label><input id="cap" type="number" value="100000" oninput="calc()"></div>
+   <div><label>หรือ รายได้ที่อยากได้ / เดือน (บาท)</label><input id="want" type="number" placeholder="เช่น 3000" oninput="calc(true)"></div>
+   <div><label>ตลาด</label><select id="mk" onchange="calc()"><option value="all">ไทย + US</option><option value="TH">ไทยเท่านั้น</option><option value="US">US เท่านั้น</option></select></div>
+   <div><label>จำนวนตัวที่กระจาย</label><select id="nn" onchange="calc()"><option>5</option><option selected>8</option><option>12</option></select></div>
+  </div><div id="calcout"></div></div>
+  <div class="card"><b>คะแนนหุ้น/กองทุนปันผลทั้งหมด</b> <span class="mut">(คะแนนรวม: ปันผลหลังภาษี ความสม่ำเสมอ 5 ปี การเติบโต การไม่ลดปันผล แนวโน้มราคา และความผันผวน)</span>
+  <div class="scroll"><table><tr><th>ชื่อ</th><th>คะแนน</th><th>ปันผล%</th><th>หลังภาษี%</th><th>จ่าย 5 ปี</th><th>โต/ปี%</th><th>เดือนที่จ่าย</th><th>ทุนต่อ 1,000฿/ด.</th><th>ราคา 1 ปี%</th></tr>
+  ${rows.map(x=>`<tr title="${x.notes.join(' · ')}"><td>${x.name} <span class="tag">${x.mkt} ${x.type}</span>${x.notes.length?' <span class="y">⚠</span>':''}</td><td><b>${x.score}</b></td><td>${fmt(x.yld,1)}</td><td>${fmt(x.net_yld,1)}</td><td>${x.paid5}/5</td><td class="${cls(x.cagr)}">${fmt(x.cagr,1)}</td><td>${x.months.map(m=>MTH[m-1]).join(" ")}</td><td>${fmt(x.cap1000)}</td><td class="${cls(x.r1y)}">${fmt(x.r1y,1)}</td></tr>`).join("")}
+  </table></div><div class="mut" style="margin-top:6px">⚠ = มีข้อควรระวัง (แตะ/ชี้ที่แถวเพื่อดู) · ทุนต่อ 1,000฿/ด. = เงินลงทุนที่ต้องใช้เพื่อได้ปันผลหลังภาษีเฉลี่ยเดือนละ 1,000 บาท</div></div>`;
+}
+function calc(fromWant){
+  const mk=document.getElementById("mk").value,n=+document.getElementById("nn").value;
+  let pool=D.income.filter(x=>(mk=="all"||x.mkt==mk)&&x.yld<12&&x.paid5>=4&&x.net_yld>2);
+  // greedy: best score first but prefer instruments that fill empty months
+  const pick=[],cover=new Array(12).fill(0);
+  while(pick.length<n&&pool.length){
+    pool.sort((a,b)=>(b.score+b.months.filter(m=>!cover[m-1]).length*3)-(a.score+a.months.filter(m=>!cover[m-1]).length*3));
+    const x=pool.shift();pick.push(x);x.months.forEach(m=>cover[m-1]++);
+  }
+  if(!pick.length){document.getElementById("calcout").innerHTML="<p>ไม่มีตัวที่เข้าเกณฑ์</p>";return}
+  const avgNet=pick.reduce((s,x)=>s+x.net_yld,0)/pick.length/100;
+  if(fromWant){const w=+document.getElementById("want").value;if(w>0)document.getElementById("cap").value=Math.round(w*12/avgNet)}
+  const cap=+document.getElementById("cap").value||0,each=cap/pick.length;
+  const bym=new Array(12).fill(0);
+  pick.forEach(x=>{const fx=x.mkt=="US"?D.usdthb:1,units=each/(x.px*fx),tax=x.mkt=="US"?0.85:0.9;x.bym.forEach((v,i)=>bym[i]+=v*units*fx*tax)});
+  const tot=bym.reduce((a,b)=>a+b,0),mx=Math.max(...bym,1);
+  document.getElementById("calcout").innerHTML=`<div class="row" style="margin-top:12px"><div>รายได้ปันผลโดยประมาณ<div class="big g">${fmt(tot/12)} ฿/เดือน</div><small>${fmt(tot)} ฿/ปี · เฉลี่ย ${fmt(avgNet*100,1)}% หลังภาษี</small></div><div class="mut">ทุน ${fmt(cap)} ฿ แบ่ง ${pick.length} ตัว ตัวละ ${fmt(each)} ฿</div></div>
+  <div class="bars">${bym.map((v,i)=>`<div style="height:${Math.max(2,v/mx*100)}%" title="${fmt(v)} ฿"><span>${MTH[i]}</span></div>`).join("")}</div>
+  <div style="margin-top:26px">${pick.map(x=>`<span class="tag">${x.name} ${fmt(x.net_yld,1)}%</span>`).join("")}</div>
+  <div class="mut" style="margin-top:6px">ปันผลไม่ได้มาเท่ากันทุกเดือน (ดูกราฟ) ควรมีเงินสำรองไว้เกลี่ยเดือนที่ได้น้อย · ราคาหุ้นขึ้นลงได้ เงินต้นอาจลดลง · ไม่ใช่คำแนะนำการลงทุน</div>`;
+}
+
+/* ---------------- signals ---------------- */
+function sigCard(s){return `<div class="card"><div class="row"><div><span class="big ${s.side=="ซื้อ"?"g":"r"}">${s.side}</span> <b>${s.name}</b> <span class="tag">${s.grp}</span></div><span class="tag">${s.state}</span></div>
+ <div class="mut">${s.sname} · สภาพตลาด: ${s.regime}</div>
+ <div class="grid" style="margin:8px 0"><div>ราคาเข้า<br><b>${px(s.px)}</b></div><div>จุดตัดขาดทุน<br><b class="r">${px(s.stop)}</b></div><div>ราคาล่าสุด<br><b>${px(s.last)}</b></div></div>
+ <b>เหตุผล</b><ul>${s.why.map(w=>`<li>${w}</li>`).join("")}</ul>
+ <div class="mut" style="margin-top:6px">สถิติย้อนหลัง ~10 ปี: ${s.hist.n} ครั้ง ชนะ ${s.hist.win}% PF ${s.hist.pf} · 2 ปีล่าสุด: ${s.recent.n} ครั้ง ชนะ ${s.recent.win??"-"}% PF ${s.recent.pf??"-"}</div></div>`}
+function signals(){
+  const s=D.signals,n=D.near||[];
+  return `<div class="card warn">สัญญาณจากกฎที่ทดสอบย้อนหลังแล้ว และจะแสดงเฉพาะกลยุทธ์ที่ <b>ยังใช้ได้</b> ใน 2 ปีล่าสุดเท่านั้น (ดูแท็บความแม่นยำ) ใช้ประกอบการตัดสินใจ ไม่ใช่คำสั่งซื้อขาย ควรใช้เงินจำนวนน้อยที่เสียได้</div>
+  <h3>🎯 สัญญาณ (${s.length})</h3>${s.length?s.map(sigCard).join(""):`<div class="card mut">วันนี้ยังไม่มีสัญญาณที่เงื่อนไขครบ — การไม่เข้าเทรดก็คือการตัดสินใจที่ดีเหมือนกัน</div>`}
+  <h3>👀 ใกล้เข้าเงื่อนไข (${n.length})</h3>${n.map(x=>`<div class="card"><div class="row"><b>${x.name}</b><span class="tag">${x.grp}</span></div><div class="mut">${x.sname}</div><div>${x.why}</div><small class="mut">ย้อนหลัง: ${x.hist.n} ครั้ง ชนะ ${x.hist.win}% PF ${x.hist.pf}</small></div>`).join("")||'<div class="card mut">ไม่มี</div>'}`;
+}
+
+/* ---------------- market ---------------- */
+function market(){
+  const g={};D.regimes.forEach(r=>(g[r.grp]=g[r.grp]||[]).push(r));
+  const col={"ขาขึ้น":"g","ขาลง":"r","ไซด์เวย์":"y","ไม่ชัดเจน":"mut"};
+  return Object.entries(g).map(([k,v])=>`<div class="card"><b>${k}</b><div class="scroll"><table><tr><th>ชื่อ</th><th>สภาพ</th><th>ADX</th><th>RSI</th><th>1 เดือน%</th><th>1 ปี%</th><th>ล่าสุด</th></tr>
+  ${v.map(r=>`<tr><td>${r.name}</td><td class="${col[r.regime]}">${r.regime}</td><td>${r.adx}</td><td>${r.rsi}</td><td class="${cls(r.ch1m)}">${fmt(r.ch1m,1)}</td><td class="${cls(r.ch1y)}">${fmt(r.ch1y,1)}</td><td>${px(r.last)}</td></tr>`).join("")}</table></div></div>`).join("")+
+  `<div class="card mut">ขาขึ้น/ขาลง = ราคาเทียบเส้น 200 วัน + เส้น 50 วัน · ไซด์เวย์ = ADX ต่ำกว่า 18 (ไม่มีแรงเทรนด์)</div>`;
+}
+
+/* ---------------- strategy accuracy ---------------- */
+function strat(){
+  const t=D.strategies.slice().sort((a,b)=>(b.active-a.active)||((b.all.pf||0)-(a.all.pf||0)));
+  return `<div class="card">ระบบจะ <b>เลิกใช้กลยุทธ์เองอัตโนมัติ</b> ถ้า 2 ปีล่าสุดผลแย่ลง (PF ต่ำกว่า 1.0) แม้อดีตจะดี และกลับมาใช้เมื่อผลกลับมาดี · PF = กำไรรวม ÷ ขาดทุนรวม (มากกว่า 1 = กำไร) · หักค่าธรรมเนียมแล้ว</div>
+  <div class="card scroll"><table><tr><th>ตลาด / กลยุทธ์</th><th>สถานะ</th><th>ครั้ง</th><th>ชนะ%</th><th>PF</th><th>2 ปีล่าสุด PF</th><th>DD%</th></tr>
+  ${t.map(x=>`<tr><td>${x.name}<br><small class="mut">${x.sname}</small></td><td class="${x.active?"g":"r"}">${x.status}</td><td>${x.all.n||0}</td><td>${x.all.win??"-"}</td><td>${x.all.pf??"-"}</td><td>${x.rec.pf??"-"}</td><td>${x.all.mdd??"-"}</td></tr>`).join("")}
+  </table></div>`;
+}
+
+function help(){return `<div class="card"><b>Income Radar ทำอะไร</b><ul>
+<li><b>รายได้ปันผล</b>: คัดหุ้น/กองทุนปันผลไทยและ US ด้วยคะแนนจากข้อมูลจริง และคำนวณว่าเงินลงทุนเท่านี้ได้ปันผลเดือนละประมาณเท่าไร เดือนไหนได้</li>
+<li><b>สัญญาณ</b>: กฎซื้อขาย 4 แบบ (ย่อตัวในขาขึ้น, เด้งในขาลง, ทะลุ 55 วัน, เด้งขอบล่างกรอบ) บอกเหตุผลทุกครั้ง แสดงเฉพาะกลยุทธ์ที่ยังได้ผลใน 2 ปีล่าสุดของแต่ละตลาด</li>
+<li><b>ปรับตัวเอง</b>: ถ้ากลยุทธ์ใดใช้ไม่ได้แล้วในตลาดหนึ่ง ระบบจะหยุดแนะนำและแสดงเหตุผลในแท็บความแม่นยำ</li></ul></div>
+<div class="card warn"><b>ข้อควรรู้</b><ul>
+<li>ข้อมูลรายวันจาก Yahoo Finance (ฟรี) อาจล่าช้าหรือผิดพลาดได้ ตรวจราคาจริงกับโบรกเกอร์ก่อนตัดสินใจ</li>
+<li>สถิติเป็นผลย้อนหลัง ไม่รับประกันอนาคต · ปันผลอาจลดหรืองดได้</li>
+<li>ไม่ใช่คำแนะนำการลงทุน ผู้จัดทำไม่ใช่ที่ปรึกษาการลงทุนที่ได้รับอนุญาต</li>
+<li>อย่าใช้เงินที่จำเป็นต่อค่าใช้จ่ายประจำ ควรมีเงินสำรองฉุกเฉินก่อนลงทุน</li></ul></div>`}
+nav();render();
+</script>
+</body>
+</html>
