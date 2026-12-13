@@ -2,9 +2,10 @@
 
 เว็บช่วยตัดสินใจลงทุน/เทรด ภาษาไทย ดูได้บนมือถือ
 - รายได้ปันผล: คัดหุ้น/กองทุนปันผลไทยและ US + คำนวณรายได้รายเดือน
+- กองทุนรวมไทยที่จ่ายปันผล: NAV ประวัติปันผล ระดับความเสี่ยง และค่าธรรมเนียม จาก SEC Open API ของ ก.ล.ต. (ไม่รวมคลาส SSF/RMF/ThaiESG)
 - สัญญาณพร้อมเหตุผล: กฎที่ทดสอบย้อนหลัง แสดงเฉพาะกลยุทธ์ที่ยังได้ผลใน 2 ปีล่าสุด
 - สภาพตลาด และความแม่นยำของแต่ละกลยุทธ์
 
-ข้อมูลจาก Yahoo Finance อัปเดตอัตโนมัติวันละ 2 ครั้ง (GitHub Actions) · ไม่ใช่คำแนะนำการลงทุน
+ข้อมูลจาก Yahoo Finance และ ก.ล.ต. (secopendata.sec.or.th) อัปเดตอัตโนมัติวันละ 2 ครั้ง (GitHub Actions) · ไม่ใช่คำแนะนำการลงทุน
 
-รันเอง: `pip install -r requirements.txt && python fetch.py && python build.py` แล้วเปิด `site/index.html`
+รันเอง: `pip install -r requirements.txt && python fetch.py && python thaifunds.py && python build.py` (กองทุนไทยต้องตั้ง env `SEC_API_KEY` ถ้าไม่มีจะข้ามไป) แล้วเปิด `site/index.html`

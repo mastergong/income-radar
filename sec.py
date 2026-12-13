@@ -16,7 +16,8 @@ def get(path, **params):
         try:
             CALLS += 1
             with urllib.request.urlopen(req, timeout=60) as r:
-                return json.loads(r.read().decode("utf-8"))
+                body = r.read().decode("utf-8").strip()
+                return json.loads(body) if body else {"items": []}     # empty body = no data, not an error
         except urllib.error.HTTPError as e:
             if e.code == 404: return None
             if e.code in (429, 500, 502, 503, 504):

@@ -63,13 +63,18 @@ def main():
             if ttm > 0 and len(yrs) >= 3: cand.append((pid, c, dv, ttm))
     print("qualified classes", len(cand), "calls", sec.CALLS, f"{time.time()-t0:.0f}s")
 
+    STAT = {"filtered": 0, "unfiltered": 0}
     def nav(pid, c, start):
+        """NAV series of one class. The class filter sometimes returns nothing, then filter the rows ourselves."""
         q = dict(proj_id=pid, start_nav_date=str(start), end_nav_date=str(TODAY))
-        if c != "main": q["fund_class_name"] = c
-        rows = sec.items("/v2/fund/daily-info/nav", **q)
-        if c == "main" and rows:                      # single-class fund: whatever class label NAV uses
+        rows = sec.items("/v2/fund/daily-info/nav", fund_class_name=c, **q) if c != "main" else []
+        if rows: STAT["filtered"] += 1
+        else:
+            rows = sec.items("/v2/fund/daily-info/nav", **q)
             labs = {r.get("fund_class_name") for r in rows}
-            if len(labs) > 1: rows = [r for r in rows if r.get("fund_class_name") in ("-", "", None, "main")]
+            if c != "main": rows = [r for r in rows if r.get("fund_class_name") == c]
+            elif len(labs) > 1: rows = [r for r in rows if r.get("fund_class_name") in ("-", "", None, "main")]
+            if rows: STAT["unfiltered"] += 1
         return pd.Series({pd.Timestamp(r["nav_date"][:10]): float(r["last_val"]) for r in rows if r.get("last_val")}, dtype=float).sort_index()
 
     # quick pre-screen on the latest NAV, keep the TOP yielders in a sane range
@@ -83,6 +88,7 @@ def main():
             s = nav(pid, c, TODAY - dt.timedelta(days=14)); px = float(s.iloc[-1]) if len(s) else None
         if px and 0.015 < ttm / px < 0.15: pre.append((ttm / px, pid, c, dv))
     pre.sort(reverse=True); pre = pre[:TOP]
+    print("nav path", STAT, "| sample", [(round(y * 100, 1), c) for y, _, c, _ in pre[:8]])
     print("pre-screen kept", len(pre), "calls", sec.CALLS, f"{time.time()-t0:.0f}s")
 
     meta = []
@@ -114,6 +120,7 @@ def main():
                          policy=p.get("policy_desc"), foreign=p.get("invest_country_flag") != "3",
                          risk=extra.get("risk"), ter=fee("Total"), front=fee("Front")))
     json.dump(meta, open(os.path.join(CACHE, "funds_meta.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    print("nav path", STAT)
     print("funds written", len(meta), "API calls", sec.CALLS, f"{time.time()-t0:.0f}s")
 
 if __name__ == "__main__":
