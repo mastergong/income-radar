@@ -75,16 +75,31 @@ function calc(fromWant){
     const x=pool.shift();pick.push(x);x.months.forEach(m=>cover[m-1]++);
   }
   if(!pick.length){document.getElementById("calcout").innerHTML="<p>ไม่มีตัวที่เข้าเกณฑ์</p>";return}
-  const avgNet=pick.reduce((s,x)=>s+x.net_yld,0)/pick.length/100;
-  if(fromWant){const w=+document.getElementById("want").value;if(w>0)document.getElementById("cap").value=Math.round(w*12/avgNet)}
-  const cap=+document.getElementById("cap").value||0,each=cap/pick.length;
-  const bym=new Array(12).fill(0);
-  pick.forEach(x=>{const fx=x.mkt=="US"?D.usdthb:1,units=each/(x.px*fx),tax=x.mkt=="US"?0.85:0.9;x.bym.forEach((v,i)=>bym[i]+=v*units*fx*tax)});
+  // weights: proportional to score, max 25% each (when 5+ picks), then renormalise
+  let w=pick.map(x=>Math.max(x.score,1));const cap25=pick.length>=5?0.25:1;
+  for(let k=0;k<5;k++){const t=w.reduce((a,b)=>a+b,0);w=w.map(v=>Math.min(v/t,cap25))}
+  {const t=w.reduce((a,b)=>a+b,0);w=w.map(v=>v/t)}
+  const netW=pick.reduce((s,x,i)=>s+x.net_yld*w[i],0)/100;
+  if(fromWant){const ww=+document.getElementById("want").value;if(ww>0)document.getElementById("cap").value=Math.round(ww*12/netW/1000)*1000}
+  const cap=+document.getElementById("cap").value||0;
+  // money per pick rounded to 100 baht; the last one takes the remainder
+  let amt=w.map(v=>Math.round(cap*v/100)*100);amt[amt.length-1]+=cap-amt.reduce((a,b)=>a+b,0);
+  const bym=new Array(12).fill(0),rows=[];
+  pick.forEach((x,i)=>{const fx=x.mkt=="US"?D.usdthb:1,units=amt[i]/(x.px*fx),tax=x.mkt=="US"?0.85:0.9;let y=0;
+    x.bym.forEach((v,j)=>{bym[j]+=v*units*fx*tax;y+=v*units*fx*tax});rows.push({x,a:amt[i],p:w[i]*100,units,m:y/12})});
   const tot=bym.reduce((a,b)=>a+b,0),mx=Math.max(...bym,1);
-  document.getElementById("calcout").innerHTML=`<div class="row" style="margin-top:12px"><div>รายได้ปันผลโดยประมาณ<div class="big g">${fmt(tot/12)} ฿/เดือน</div><small>${fmt(tot)} ฿/ปี · เฉลี่ย ${fmt(avgNet*100,1)}% หลังภาษี</small></div><div class="mut">ทุน ${fmt(cap)} ฿ แบ่ง ${pick.length} ตัว ตัวละ ${fmt(each)} ฿</div></div>
+  const how=x=>x.mkt=="TF"?`กองทุน · ซื้อในแอปธนาคาร/แอปกองทุน ค้นชื่อ <b>${x.name}</b>`:x.mkt=="TH"?`หุ้นไทย · ซื้อผ่านแอปโบรกเกอร์`:`หุ้น US · ซื้อผ่านแอปหุ้นต่างประเทศ`;
+  const unit=r=>r.x.mkt=="TF"?`≈ ${fmt(r.units,0)} หน่วย (NAV ${px(r.x.px)})`:r.x.mkt=="TH"?`≈ ${fmt(r.units,0)} หุ้น (ราคา ${px(r.x.px)} ฿)`:`≈ ${fmt(r.units,2)} หุ้น (ราคา $${px(r.x.px)})`;
+  const risk=x=>x.risk?` · ความเสี่ยง ${x.risk.slice(2).replace("81","8+")}/8`:"";
+  document.getElementById("calcout").innerHTML=`<div class="row" style="margin-top:12px"><div>รายได้ปันผลโดยประมาณ<div class="big g">${fmt(tot/12)} ฿/เดือน</div><small>${fmt(tot)} ฿/ปี · เฉลี่ย ${fmt(netW*100,1)}% หลังภาษี</small></div><div class="mut">ทุนรวม ${fmt(cap)} ฿ แบ่ง ${pick.length} ตัว</div></div>
+  <h3 style="margin:16px 0 6px">📋 แผนการลงเงิน: ลงตัวไหน เท่าไร</h3>
+  <div class="scroll"><table><tr><th>#</th><th>ชื่อ / วิธีซื้อ</th><th>ลงเงิน (฿)</th><th>% ของทุน</th><th>ได้ ฿/เดือน</th><th>เดือนที่ได้</th></tr>
+  ${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${r.x.name}</b>${r.x.fund?` <span class="mut">${r.x.fund}</span>`:""}<br><small class="mut">${how(r.x)}${risk(r.x)} · ${unit(r)}</small></td><td><b>${fmt(r.a)}</b></td><td>${fmt(r.p,1)}%</td><td class="g">${fmt(r.m)}</td><td><small>${r.x.months.map(m=>MTH[m-1]).join(" ")}</small></td></tr>`).join("")}
+  <tr><td></td><td><b>รวม</b></td><td><b>${fmt(cap)}</b></td><td>100%</td><td class="g"><b>${fmt(tot/12)}</b></td><td></td></tr></table></div>
+  <div class="mut" style="margin-top:6px">วิธีคิด: เลือกตัวที่คะแนนสูงและจ่ายปันผลคนละเดือนกัน แล้วแบ่งเงินตามคะแนน (คะแนนสูงได้สัดส่วนมากกว่า) ไม่เกิน 25% ต่อตัว เพื่อไม่ให้เสี่ยงกับตัวใดตัวหนึ่งมากเกินไป${pick.some(x=>x.mkt=="TF")?" · กองทุน: เลือกคลาสที่ชื่อตรงกับในตาราง (มักลงท้าย -D หรือ \"จ่ายปันผล\")":""}</div>
+  <h3 style="margin:16px 0 0">📅 เงินปันผลแต่ละเดือน</h3>
   <div class="bars">${bym.map((v,i)=>`<div style="height:${Math.max(2,v/mx*100)}%" title="${fmt(v)} ฿"><span>${MTH[i]}</span></div>`).join("")}</div>
-  <div style="margin-top:26px">${pick.map(x=>`<span class="tag">${x.name} ${fmt(x.net_yld,1)}%</span>`).join("")}</div>
-  <div class="mut" style="margin-top:6px">ปันผลไม่ได้มาเท่ากันทุกเดือน (ดูกราฟ) ควรมีเงินสำรองไว้เกลี่ยเดือนที่ได้น้อย · ราคาหุ้นขึ้นลงได้ เงินต้นอาจลดลง · ไม่ใช่คำแนะนำการลงทุน</div>`;
+  <div class="mut" style="margin-top:26px">ปันผลไม่ได้มาเท่ากันทุกเดือน (ดูกราฟ) ควรมีเงินสำรองไว้เกลี่ยเดือนที่ได้น้อย · ราคาขึ้นลงได้ เงินต้นอาจลดลง · ตัวเลขคิดจากปันผล 12 เดือนล่าสุด ไม่ใช่การรับประกัน · ไม่ใช่คำแนะนำการลงทุน</div>`;
 }
 
 /* ---------------- signals ---------------- */
