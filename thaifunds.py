@@ -63,18 +63,14 @@ def main():
             if ttm > 0 and len(yrs) >= 3: cand.append((pid, c, dv, ttm))
     print("qualified classes", len(cand), "calls", sec.CALLS, f"{time.time()-t0:.0f}s")
 
-    STAT = {"filtered": 0, "unfiltered": 0}
+    STAT = {"ok": 0, "empty": 0}
     def nav(pid, c, start):
-        """NAV series of one class. The class filter sometimes returns nothing, then filter the rows ourselves."""
-        q = dict(proj_id=pid, start_nav_date=str(start), end_nav_date=str(TODAY))
-        rows = sec.items("/v2/fund/daily-info/nav", fund_class_name=c, **q) if c != "main" else []
-        if rows: STAT["filtered"] += 1
-        else:
-            rows = sec.items("/v2/fund/daily-info/nav", **q)
-            labs = {r.get("fund_class_name") for r in rows}
-            if c != "main": rows = [r for r in rows if r.get("fund_class_name") == c]
-            elif len(labs) > 1: rows = [r for r in rows if r.get("fund_class_name") in ("-", "", None, "main")]
-            if rows: STAT["unfiltered"] += 1
+        """NAV series of one class. The API ignores fund_class_name, so filter the rows here."""
+        rows = sec.items("/v2/fund/daily-info/nav", proj_id=pid, start_nav_date=str(start), end_nav_date=str(TODAY))
+        labs = {r.get("fund_class_name") for r in rows}
+        if c != "main": rows = [r for r in rows if r.get("fund_class_name") == c]
+        elif len(labs) > 1: rows = [r for r in rows if r.get("fund_class_name") in ("-", "", None, "main")]
+        STAT["ok" if rows else "empty"] += 1
         return pd.Series({pd.Timestamp(r["nav_date"][:10]): float(r["last_val"]) for r in rows if r.get("last_val")}, dtype=float).sort_index()
 
     # quick pre-screen on the latest NAV, keep the TOP yielders in a sane range
@@ -85,7 +81,8 @@ def main():
             last = pickle.load(open(pk, "rb"))["Close"].dropna()
             px = float(last.iloc[-1]) if len(last) else None
         else:
-            s = nav(pid, c, TODAY - dt.timedelta(days=14)); px = float(s.iloc[-1]) if len(s) else None
+            s = nav(pid, c, TODAY - dt.timedelta(days=60))   # SEC NAV lags ~2-4 weeks
+            px = float(s.iloc[-1]) if len(s) else None
         if px and 0.015 < ttm / px < 0.15: pre.append((ttm / px, pid, c, dv))
     pre.sort(reverse=True); pre = pre[:TOP]
     print("nav path", STAT, "| sample", [(round(y * 100, 1), c) for y, _, c, _ in pre[:8]])
@@ -95,7 +92,7 @@ def main():
     for y, pid, c, dv in pre:
         pk = os.path.join(CACHE, f"F_{safe(c)}.pkl")
         old = pickle.load(open(pk, "rb"))["Close"].dropna() if os.path.exists(pk) else pd.Series(dtype=float)
-        start = (old.index[-1].date() + dt.timedelta(days=1)) if len(old) else TODAY - dt.timedelta(days=3 * 365 + 10)
+        start = (old.index[-1].date() - dt.timedelta(days=30)) if len(old) else TODAY - dt.timedelta(days=3 * 365 + 10)
         new = nav(pid, c, start) if start <= TODAY else pd.Series(dtype=float)
         close = pd.concat([old, new]); close = close[~close.index.duplicated(keep="last")].sort_index()
         close = close[close.index > pd.Timestamp(TODAY - dt.timedelta(days=3 * 365 + 10))]
