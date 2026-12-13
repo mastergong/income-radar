@@ -26,10 +26,12 @@ def income_row(tk, name, mkt, typ, usdthb):
     yrs = {}
     for d, v in dv.items(): yrs[d.year] = yrs.get(d.year, 0) + v
     last = today.year - 1
-    full = [yrs.get(y, 0) for y in range(last - 4, last + 1)]
+    # span = full years we can judge (SEC fund history only goes back ~2 years)
+    span = 5 if mkt != "TF" else max(1, min(5, last - min(yrs) + 1)) if yrs else 1
+    full = [yrs.get(y, 0) for y in range(last - span + 1, last + 1)]
     paid = sum(v > 0 for v in full)
     cagr = None
-    if full[0] > 0 and full[-1] > 0: cagr = (full[-1] / full[0]) ** (1 / 4) - 1
+    if span > 1 and full[0] > 0 and full[-1] > 0: cagr = (full[-1] / full[0]) ** (1 / (span - 1)) - 1
     cuts = sum(1 for a, b in zip(full, full[1:]) if a > 0 and b < a * 0.8)
     months = sorted({d.month for d in dv.index if d > today - pd.Timedelta(days=730)})
     bym = [0.0] * 12
@@ -45,7 +47,7 @@ def income_row(tk, name, mkt, typ, usdthb):
     # score 0-100: yield (to 8%), consistency, growth, low cuts, trend, drawdown
     s = 0
     s += min(net_y, 0.08) / 0.08 * 35
-    s += paid / 5 * 20
+    s += paid / span * 20 * (0.8 if span < 5 else 1)   # shorter history = less proof
     s += (10 if cagr is not None and cagr > 0 else 5 if cagr is not None and cagr > -0.03 else 0)
     s += max(0, 10 - cuts * 5)
     s += 10 if px > sma200 else 3
@@ -57,7 +59,7 @@ def income_row(tk, name, mkt, typ, usdthb):
     if mdd < -0.4: notes.append(f"เคยลงจากจุดสูงสุด {mdd*100:.0f}% ใน 3 ปี")
     if len(months) >= 10: notes.append("จ่ายปันผลทุกเดือน")
     return dict(tk=tk, name=name, mkt=mkt, type=typ, cur=CUR[mkt], px=f(px), yld=f(yld * 100), net_yld=f(net_y * 100),
-                paid5=paid, cagr=f(cagr * 100 if cagr is not None else None, 1), cuts=cuts, months=months,
+                paid5=paid, span=span, cagr=f(cagr * 100 if cagr is not None else None, 1), cuts=cuts, months=months,
                 r1y=f(r1y * 100 if r1y is not None else None, 1), mdd=f(mdd * 100, 1), vol=f(vol * 100, 1),
                 above200=bool(px > sma200), cap1000=f(cap_per_1000, 0), bym=[round(v, 4) for v in bym], score=f(s, 0), notes=notes,
                 asof=str(today.date()))
