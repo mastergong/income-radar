@@ -76,7 +76,7 @@ def main():
     # quick pre-screen on the latest NAV, keep the TOP yielders in a sane range
     pre = []
     for pid, c, dv, ttm in cand:
-        pk = os.path.join(CACHE, f"F_{safe(c)}.pkl")
+        pk = os.path.join(CACHE, f"F_{pid}_{safe(c)}.pkl")
         if os.path.exists(pk):
             last = pickle.load(open(pk, "rb"))["Close"].dropna()
             px = float(last.iloc[-1]) if len(last) else None
@@ -90,7 +90,7 @@ def main():
 
     meta = []
     for y, pid, c, dv in pre:
-        pk = os.path.join(CACHE, f"F_{safe(c)}.pkl")
+        pk = os.path.join(CACHE, f"F_{pid}_{safe(c)}.pkl")
         old = pickle.load(open(pk, "rb"))["Close"].dropna() if os.path.exists(pk) else pd.Series(dtype=float)
         start = (old.index[-1].date() - dt.timedelta(days=30)) if len(old) else TODAY - dt.timedelta(days=3 * 365 + 10)
         new = nav(pid, c, start) if start <= TODAY else pd.Series(dtype=float)
@@ -112,7 +112,7 @@ def main():
             v = [r["v"] for r in extra.get("fees", []) if kind in (r["t"] or "") and r["cls"] in (c, "main")]
             return v[0] if v else None
         p = P[pid]
-        meta.append(dict(tk=f"F_{safe(c)}", cls=c, proj=p["proj_abbr_name"], name_th=p["proj_name_th"],
+        meta.append(dict(tk=f"F_{pid}_{safe(c)}", cls=c if c != "main" else p["proj_abbr_name"], proj=p["proj_abbr_name"], name_th=p["proj_name_th"],
                          amc=(p.get("comp_name_en") or "").replace(" ASSET MANAGEMENT", "").replace(" COMPANY LIMITED", "").replace(" PUBLIC", "").replace(" LIMITED", "").strip(),
                          policy=p.get("policy_desc"), foreign=p.get("invest_country_flag") != "3",
                          risk=extra.get("risk"), ter=fee("Total"), front=fee("Front")))
